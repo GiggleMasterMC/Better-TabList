@@ -10,11 +10,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 /** Performance placeholders inspired by MihailDenisov's LPintegration branch. */
 public final class ServerMetricsResolver {
+
+    private static final long SPARK_MSPT_MAX_AGE_NANOS = TimeUnit.SECONDS.toNanos(5);
 
     // Longer names must be replaced before their shorter aliases.
     private static final List<MetricPlaceholder> PLACEHOLDERS = List.of(
@@ -36,11 +39,17 @@ public final class ServerMetricsResolver {
     private static ServerMetrics cachedMetrics;
     private static ServerMetrics formattedFor;
     private static final Map<String, String> formattedValues = new HashMap<>();
+    private static CachedSparkMspt cachedSparkMspt;
 
     private ServerMetricsResolver() {
     }
 
     public static void reset() {
+        resetSample();
+        cachedSparkMspt = null;
+    }
+
+    public static void resetSample() {
         cachedServer.clear();
         cachedMetrics = null;
         formattedFor = null;
@@ -78,22 +87,38 @@ public final class ServerMetricsResolver {
 
     private static ServerMetrics resolve(MinecraftServer server) {
         return sample(server, () -> {
-            ServerMetrics metrics = null;
             if (TabListConfig.useSparkMetrics && Services.PLATFORM.isModLoaded("spark")) {
-                metrics = pollSpark();
+                ServerMetrics metrics = pollSpark(server);
+                if (metrics != null) return metrics;
+            } else {
+                cachedSparkMspt = null;
             }
-            return metrics != null ? metrics
-                    : vanillaMetrics(server.getAverageTickTimeNanos() / 1_000_000.0, getProcessCpuLoad());
+            return vanillaMetrics(server.getAverageTickTimeNanos() / 1_000_000.0, getProcessCpuLoad());
         });
     }
 
-    static ServerMetrics pollSpark() {
+    static ServerMetrics pollSpark(Object server) {
         // Keep the call itself inside the guard: optional API types may fail class verification.
         try {
-            return SparkMetricsProvider.poll();
-        } catch (IllegalStateException | LinkageError exception) {
-            return null;
+            ServerMetrics metrics = SparkMetricsProvider.poll(server);
+            if (metrics != null) return metrics;
+        } catch (IllegalStateException | LinkageError ignored) {
+            // Spark is unavailable. Use the same fallback as when the provider returns no data.
         }
+        cachedSparkMspt = null;
+        return null;
+    }
+
+    static MsptSnapshot sampleSparkMspt(Object server, long nowNanos, Supplier<MsptSnapshot> poll) {
+        CachedSparkMspt cached = cachedSparkMspt;
+        if (cached != null && cached.server().get() == server
+                && nowNanos - cached.sampledAtNanos() < SPARK_MSPT_MAX_AGE_NANOS) {
+            return cached.snapshot();
+        }
+
+        MsptSnapshot snapshot = poll.get();
+        cachedSparkMspt = snapshot == null ? null : new CachedSparkMspt(new WeakReference<>(server), nowNanos, snapshot);
+        return snapshot;
     }
 
     static ServerMetrics vanillaMetrics(double mspt, double cpu) {
@@ -141,4 +166,8 @@ public final class ServerMetricsResolver {
     }
 
     private record MetricPlaceholder(String token, Function<ServerMetrics, String> formatter) {}
+
+    record MsptSnapshot(double mean, double percentile95th) {}
+
+    private record CachedSparkMspt(WeakReference<Object> server, long sampledAtNanos, MsptSnapshot snapshot) {}
 }

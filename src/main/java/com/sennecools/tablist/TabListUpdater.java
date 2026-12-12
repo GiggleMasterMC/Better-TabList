@@ -81,7 +81,7 @@ public class TabListUpdater {
         }
         ticksSinceLastUpdate = 0;
 
-        ServerMetricsResolver.reset();
+        ServerMetricsResolver.resetSample();
         animationTickCounter++;
         if (animationTickCounter >= TabListConfig.animationInterval) {
             animationTickCounter = 0;

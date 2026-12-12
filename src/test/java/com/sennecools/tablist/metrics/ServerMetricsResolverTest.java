@@ -4,6 +4,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
@@ -33,9 +34,52 @@ class ServerMetricsResolverTest {
         assertEquals("&c10.0 &c100.0", ServerMetricsResolver.replacePlaceholders("#CTPS #CMSPT", supplier));
         assertEquals("100.0", ServerMetricsResolver.replacePlaceholders("#MSPT", supplier));
         assertEquals(1, polls.get());
-        ServerMetricsResolver.reset();
+        ServerMetricsResolver.resetSample();
         assertEquals("&a20.0 &e50.0", ServerMetricsResolver.replacePlaceholders("#CTPS #CMSPT", supplier));
         assertEquals(2, polls.get());
+    }
+
+    @Test
+    void sharesSparkMsptAcrossUpdatesButPollsAgainAtFiveSeconds() {
+        Object server = new Object();
+        AtomicInteger polls = new AtomicInteger();
+        Supplier<ServerMetricsResolver.MsptSnapshot> poll = () -> {
+            int count = polls.incrementAndGet();
+            return new ServerMetricsResolver.MsptSnapshot(20.0 + count, 35.0 + count);
+        };
+        long fiveSeconds = TimeUnit.SECONDS.toNanos(5);
+
+        var first = ServerMetricsResolver.sampleSparkMspt(server, 0, poll);
+        ServerMetricsResolver.resetSample();
+        assertSame(first, ServerMetricsResolver.sampleSparkMspt(server, fiveSeconds - 1, poll));
+        assertEquals(1, polls.get());
+        assertEquals(new ServerMetricsResolver.MsptSnapshot(22.0, 37.0),
+                ServerMetricsResolver.sampleSparkMspt(server, fiveSeconds, poll));
+        assertEquals(2, polls.get());
+    }
+
+    @Test
+    void reloadAndServerIdentityBothInvalidateTheSparkSnapshot() {
+        Object firstServer = new Object();
+        Object secondServer = new Object();
+        var first = new ServerMetricsResolver.MsptSnapshot(20.0, 35.0);
+        var second = new ServerMetricsResolver.MsptSnapshot(25.0, 40.0);
+
+        assertSame(first, ServerMetricsResolver.sampleSparkMspt(firstServer, 0, () -> first));
+        assertSame(second, ServerMetricsResolver.sampleSparkMspt(secondServer, 1, () -> second));
+        ServerMetricsResolver.reset();
+        assertSame(first, ServerMetricsResolver.sampleSparkMspt(secondServer, 2, () -> first));
+    }
+
+    @Test
+    void retriesAnUnavailableMsptPollWithoutCachingTheFailure() {
+        Object server = new Object();
+        var snapshot = new ServerMetricsResolver.MsptSnapshot(20.0, 35.0);
+        long fiveSeconds = TimeUnit.SECONDS.toNanos(5);
+
+        assertSame(snapshot, ServerMetricsResolver.sampleSparkMspt(server, 0, () -> snapshot));
+        assertNull(ServerMetricsResolver.sampleSparkMspt(server, fiveSeconds, () -> null));
+        assertSame(snapshot, ServerMetricsResolver.sampleSparkMspt(server, fiveSeconds + 1, () -> snapshot));
     }
 
     @Test
@@ -73,6 +117,12 @@ class ServerMetricsResolverTest {
     @Test
     void optionalSparkApiCanBeAbsentAtRuntime() {
         assertNull(getClass().getClassLoader().getResource("me/lucko/spark/api/SparkProvider.class"));
-        assertNull(ServerMetricsResolver.pollSpark());
+        Object server = new Object();
+        var before = new ServerMetricsResolver.MsptSnapshot(20.0, 35.0);
+        var after = new ServerMetricsResolver.MsptSnapshot(25.0, 40.0);
+
+        assertSame(before, ServerMetricsResolver.sampleSparkMspt(server, 0, () -> before));
+        assertNull(ServerMetricsResolver.pollSpark(server));
+        assertSame(after, ServerMetricsResolver.sampleSparkMspt(server, 1, () -> after));
     }
 }

@@ -49,6 +49,9 @@ public class TabListVariables {
         if (output.contains("#PLAYERCOUNT")) {
             output = output.replace("#PLAYERCOUNT", String.valueOf(getPlayerCount(server)));
         }
+        if (output.contains("#DIFFICULTY")) {
+            output = output.replace("#DIFFICULTY", player.level().getDifficulty().getDisplayName().getString());
+        }
         if (output.contains("#MEMORY")) {
             output = output.replace("#MEMORY", getMemoryUsage());
         }

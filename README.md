@@ -224,6 +224,7 @@ Player-specific values refer to the player viewing the tab list. These placehold
 | `#N` | New line |
 | `#SERVERNAME` | Server name from the config |
 | `#PLAYERCOUNT` / `#MAXPLAYERS` | Online players / maximum player slots |
+| `#DIFFICULTY` | Current Minecraft difficulty |
 | `#PLAYERNAME` | Viewing player's name |
 | `#PING` | Player ping in ms |
 | `#RANK` | FTB rank or LuckPerms primary group, from the selected provider |

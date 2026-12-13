@@ -60,7 +60,7 @@ public class TabListConfig {
                     "&fOnline: &e#PLAYERCOUNT&7/&e#MAXPLAYERS #N&7TPS: #CTPS &7| Ping: &#55FFFF#PING&7ms #N&7Memory: &#AA55FF#MEMORY &7| Uptime: &#FFAA00#UPTIME"
             ), """
                     Text below the player list. Same frame/new-line rules as the header.
-                    Common placeholders: #PLAYERCOUNT, #MAXPLAYERS, #CTPS, #MSPT, #PING, #MEMORY, #UPTIME.
+                    Common placeholders: #PLAYERCOUNT, #MAXPLAYERS, #DIFFICULTY, #CTPS, #MSPT, #PING, #MEMORY, #UPTIME.
                     Example: "&fOnline: &e#PLAYERCOUNT&7/#MAXPLAYERS #N&7TPS: #CTPS"
                     """.stripTrailing());
             needsSave |= setDefaultIfMissing(config, "appearance.name_formatting_provider", defaultProvider,

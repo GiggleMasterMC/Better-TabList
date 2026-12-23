@@ -4,6 +4,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.sennecools.tablist.config.TabListConfig;
 import com.sennecools.tablist.metrics.ServerMetricsResolver;
 import com.sennecools.tablist.platform.Services;
+import com.sennecools.tablist.twitch.TwitchLiveStatus;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -35,6 +36,7 @@ public class TabListUpdater {
     private final DisplayNameBatcher displayNameBatcher = new DisplayNameBatcher();
     private final OwnedTeamTracker<PlayerTeam> ownedSortingTeams = new OwnedTeamTracker<>();
     private boolean startupTeamCleanupDone = false;
+    private TwitchLiveStatus twitch;
 
     private int headerFrameIndex = 0;
     private int footerFrameIndex = 0;
@@ -49,12 +51,21 @@ public class TabListUpdater {
 
     public void resetState() {
         ServerMetricsResolver.reset();
+        twitch = TwitchLiveStatus.start(TabListConfig.twitch);
         lastSentContent.clear();
         displayNameBatcher.clear();
         headerFrameIndex = 0;
         footerFrameIndex = 0;
         animationTickCounter = 0;
         ticksSinceLastUpdate = 0;
+    }
+
+    public void onServerStopped() {
+        twitch = null;
+    }
+
+    String formatPlayerName(String name) {
+        return twitch == null ? name : twitch.formatName(name);
     }
 
     public LiteralArgumentBuilder<CommandSourceStack> buildReloadCommand() {
@@ -86,7 +97,7 @@ public class TabListUpdater {
         }
         ticksSinceLastUpdate = 0;
 
-        ServerMetricsResolver.reset();
+        ServerMetricsResolver.resetSample();
         animationTickCounter++;
         if (animationTickCounter >= TabListConfig.animationInterval) {
             animationTickCounter = 0;
@@ -104,6 +115,9 @@ public class TabListUpdater {
             updateAFKTracking(server);
         }
 
+        if (twitch != null) {
+            twitch.refresh();
+        }
         updateSorting(server);
 
         List<ServerPlayer> players = server.getPlayerList().getPlayers();

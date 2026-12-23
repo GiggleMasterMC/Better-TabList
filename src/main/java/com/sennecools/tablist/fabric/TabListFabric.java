@@ -5,6 +5,7 @@ import com.sennecools.tablist.TabListUpdater;
 import com.sennecools.tablist.config.TabListConfig;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -17,6 +18,8 @@ public class TabListFabric implements ModInitializer {
         TabListConfig.load();
         TabListUpdater updater = new TabListUpdater();
 
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> updater.resetState());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> updater.onServerStopped());
         ServerTickEvents.END_SERVER_TICK.register(updater::onServerTick);
 
         ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> {

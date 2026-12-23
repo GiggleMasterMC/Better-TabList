@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -23,6 +24,26 @@ class TabListConfigTest {
         assertEquals(NameFormattingProvider.FTB, TabListConfig.nameFormattingProvider);
         assertEquals("{name} &7#AFK", TabListConfig.displayNameFormat);
         assertFalse(TabListConfig.useSparkMetrics);
+        assertFalse(TabListConfig.twitch.enabled());
+        assertTrue(TabListConfig.twitch.channels().isEmpty());
+    }
+
+    @Test
+    void loadsTwitchLoginsAndIgnoresUrls() throws Exception {
+        Path config = directory.resolve("tablist.toml");
+        Files.writeString(config, """
+                [twitch]
+                enabled = true
+                live_badge = " [LIVE]"
+                [twitch.channels]
+                ExamplePlayer = "Channel_Name"
+                OtherPlayer = "https://www.twitch.tv/channel_name"
+                """);
+        TabListConfig.load(config);
+
+        assertTrue(TabListConfig.twitch.enabled());
+        assertEquals(" [LIVE]", TabListConfig.twitch.liveBadge());
+        assertEquals(Map.of("exampleplayer", "channel_name"), TabListConfig.twitch.channels());
     }
 
     @Test

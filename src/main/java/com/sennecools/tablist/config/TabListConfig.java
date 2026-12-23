@@ -1,14 +1,19 @@
 package com.sennecools.tablist.config;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
+import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.electronwill.nightconfig.core.io.WritingMode;
 import com.electronwill.nightconfig.toml.TomlWriter;
 import com.sennecools.tablist.Constants;
 import com.sennecools.tablist.platform.Services;
+import com.sennecools.tablist.twitch.TwitchLiveStatus;
 
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class TabListConfig {
 
@@ -24,6 +29,8 @@ public class TabListConfig {
     public static boolean afkEnabled;
     public static int afkTimeout;
     public static boolean useSparkMetrics;
+    public static TwitchLiveStatus.Settings twitch =
+            new TwitchLiveStatus.Settings(false, TwitchLiveStatus.DEFAULT_BADGE, Map.of());
 
     public static void load() {
         load(Services.PLATFORM.getConfigDir().resolve("tablist.toml"));
@@ -60,7 +67,7 @@ public class TabListConfig {
                     "&fOnline: &e#PLAYERCOUNT&7/&e#MAXPLAYERS #N&7TPS: #CTPS &7| Ping: &#55FFFF#PING&7ms #N&7Memory: &#AA55FF#MEMORY &7| Uptime: &#FFAA00#UPTIME"
             ), """
                     Text below the player list. Same frame/new-line rules as the header.
-                    Common placeholders: #PLAYERCOUNT, #MAXPLAYERS, #CTPS, #MSPT, #PING, #MEMORY, #UPTIME.
+                    Common placeholders: #PLAYERCOUNT, #MAXPLAYERS, #DIFFICULTY, #CTPS, #MSPT, #PING, #MEMORY, #UPTIME.
                     Example: "&fOnline: &e#PLAYERCOUNT&7/#MAXPLAYERS #N&7TPS: #CTPS"
                     """.stripTrailing());
             needsSave |= setDefaultIfMissing(config, "appearance.name_formatting_provider", defaultProvider,
@@ -136,6 +143,12 @@ public class TabListConfig {
             needsSave |= setCommentIfMissing(config, "sorting", "PLAYER ORDER - optional alphabetical or rank sorting");
             needsSave |= setCommentIfMissing(config, "afk", "INACTIVITY - AFK detection and name appearance");
             needsSave |= setCommentIfMissing(config, "performance", "SERVER METRICS - built-in values or optional spark statistics");
+            needsSave |= setDefaultIfMissing(config, "twitch.enabled", false,
+                    "Enable Twitch live badges through DecAPI.");
+            needsSave |= setDefaultIfMissing(config, "twitch.live_badge", TwitchLiveStatus.DEFAULT_BADGE,
+                    "Text appended to the player's name while their Twitch channel is live.");
+            needsSave |= setDefaultIfMissing(config, "twitch.channels", config.createSubConfig(),
+                    "Map Minecraft player names to Twitch logins. Example: PlayerName = \"channel_login\"");
 
             if (needsSave) {
                 TomlWriter writer = new TomlWriter();
@@ -164,9 +177,33 @@ public class TabListConfig {
             if (!useSparkMetrics && !"VANILLA".equalsIgnoreCase(metricsProvider.trim())) {
                 Constants.LOGGER.warn("Unknown metrics_provider '{}'. Falling back to VANILLA.", metricsProvider);
             }
+            twitch = new TwitchLiveStatus.Settings(
+                    config.getOrElse("twitch.enabled", false),
+                    config.getOrElse("twitch.live_badge", TwitchLiveStatus.DEFAULT_BADGE),
+                    twitchChannels(config.get("twitch.channels"))
+            );
 
             Constants.LOGGER.info("TabList config loaded. Update interval: {} ms", updateInterval);
         }
+    }
+
+    private static Map<String, String> twitchChannels(Object configured) {
+        if (!(configured instanceof UnmodifiableConfig table)) {
+            Constants.LOGGER.warn("Expected a [twitch.channels] table. Ignoring Twitch channel mappings.");
+            return Map.of();
+        }
+
+        Map<String, String> channels = new HashMap<>();
+        for (var entry : table.entrySet()) {
+            String player = entry.getKey();
+            Object login = entry.getValue();
+            if (player.isBlank() || !(login instanceof String name) || !name.strip().matches("[A-Za-z0-9_]{1,25}")) {
+                Constants.LOGGER.warn("Ignoring an invalid Twitch channel mapping. Use a Twitch login, without a URL.");
+                continue;
+            }
+            channels.put(player.strip().toLowerCase(Locale.ROOT), name.strip().toLowerCase(Locale.ROOT));
+        }
+        return channels;
     }
 
     private static <T> boolean setDefaultIfMissing(CommentedConfig config, String path, T defaultValue, String comment) {

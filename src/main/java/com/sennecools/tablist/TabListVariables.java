@@ -49,6 +49,9 @@ public class TabListVariables {
         if (output.contains("#PLAYERCOUNT")) {
             output = output.replace("#PLAYERCOUNT", String.valueOf(getPlayerCount(server)));
         }
+        if (output.contains("#DIFFICULTY")) {
+            output = output.replace("#DIFFICULTY", player.level().getDifficulty().getDisplayName().getString());
+        }
         if (output.contains("#MEMORY")) {
             output = output.replace("#MEMORY", getMemoryUsage());
         }
@@ -135,10 +138,12 @@ public class TabListVariables {
 
     public static String resolvePlayerPlaceholders(String format, ServerPlayer player) {
         //? if >=1.21.9 {
-        /*String result = format.replace("{name}", player.getGameProfile().name());*/
+        /*String playerName = player.getGameProfile().name();*/
         //?} else {
-        String result = format.replace("{name}", player.getGameProfile().getName());
+        String playerName = player.getGameProfile().getName();
         //?}
+        TabListUpdater updater = TabListUpdater.INSTANCE;
+        String result = format.replace("{name}", updater == null ? playerName : updater.formatPlayerName(playerName));
 
         if (result.contains("{prefix}") || result.contains("{suffix}")
                 || result.contains("{primary_group}") || result.contains("{rank}")) {

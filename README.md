@@ -86,6 +86,7 @@ Ready-made examples: [gradient showcase](https://github.com/sennecools/Better-Ta
 |---|---|
 | `#SERVERNAME`, `#PLAYERNAME` | Server name, player name |
 | `#PLAYERCOUNT`, `#MAXPLAYERS` | Online players and slots |
+| `#DIFFICULTY` | Difficulty in the player's world |
 | `#PING`, `#RANK`, `#AFK` | Ping, rank, AFK label |
 | `#WORLD`, `#DIMENSION`, `#HEALTH` | Dimension name, dimension symbol, health |
 | `#TPS`, `#MSPT`, `#CPU` | Server performance (`#CTPS`, `#CMSPT`, `#CCPU` are color-coded) |
@@ -99,6 +100,24 @@ Ready-made examples: [gradient showcase](https://github.com/sennecools/Better-Ta
 
 `{prefix}`, `{suffix}` and `{primary_group}` need the `LP` provider. With `FTB`, a rank's `ftbranks.name_format`
 replaces your format unless it contains `{display_name}`.
+
+### Twitch live badges
+
+The optional Twitch integration appends a `[LIVE]` badge where a player name uses `{name}`. It checks configured
+channels once a minute through [DecAPI](https://decapi.me/), off the server thread
+
+Add your player-to-channel mappings to `config/tablist.toml`, then run `/tablist reload`
+
+```toml
+[twitch]
+enabled = true
+live_badge = " &#C084FC[LIVE]&r"
+
+[twitch.channels]
+ExamplePlayer = "channel_login"
+```
+
+An empty channel table makes no requests. If a request fails, the last successful status is shown for up to two minutes
 
 ## Support
 

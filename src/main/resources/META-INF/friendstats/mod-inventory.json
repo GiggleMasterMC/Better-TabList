@@ -1,0 +1,6 @@
+{
+  "category": "local-fixes",
+  "projectId": "3o3inmWM",
+  "sourceUrl": "https://github.com/GiggleMasterMC/Better-TabList",
+  "patch": "Adds Twitch status through DecAPI and shows difficulty in the tab list"
+}
